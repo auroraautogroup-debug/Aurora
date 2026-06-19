@@ -1,0 +1,185 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 1. Global Safety Net - Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner() {
+      return request.auth != null && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "OWNER";
+    }
+
+    function isManager() {
+      return request.auth != null && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+             (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "OWNER" || 
+              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "EMPLOYEE");
+    }
+
+    function isFinancialAllowed() {
+      return request.auth != null && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+             (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "OWNER" || 
+              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.allowFinancialView == true);
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidUser(data) {
+      return data.uid is string && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() <= 256 &&
+             data.role is string && (data.role == "OWNER" || data.role == "EMPLOYEE");
+    }
+
+    function isValidVehicle(data) {
+      return data.vin is string && data.vin.size() <= 30 &&
+             data.stockNumber is string && data.stockNumber.size() <= 50 &&
+             data.year is int && data.year >= 1900 && data.year <= 2100 &&
+             data.make is string && data.make.size() <= 100 &&
+             data.model is string && data.model.size() <= 100 &&
+             data.trim is string && data.trim.size() <= 100 &&
+             data.status is string && (
+               data.status == "In Stock" || 
+               data.status == "Repairing" || 
+               data.status == "Ready For Sale" || 
+               data.status == "Available For Sale" || 
+               data.status == "Reserved" || 
+               data.status == "Sold" || 
+               data.status == "Hidden"
+             ) &&
+             data.purchasePrice is number && data.purchasePrice >= 0;
+    }
+
+    function isValidExpense(data) {
+      return data.vehicleId is string && data.vehicleId.size() <= 128 &&
+             data.type is string && (
+               data.type == "transportation" || 
+               data.type == "repair" || 
+               data.type == "parts" || 
+               data.type == "inspection" || 
+               data.type == "detailing" || 
+               data.type == "registration" || 
+               data.type == "other"
+             ) &&
+             data.amount is number && data.amount >= 0 &&
+             data.date is string && data.date.size() <= 30;
+    }
+
+    function isValidTestDriveRequest(data) {
+      return data.name is string && data.name.size() <= 200 &&
+             data.phone is string && data.phone.size() <= 50 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.preferredDate is string && data.preferredDate.size() <= 20 &&
+             data.preferredTime is string && data.preferredTime.size() <= 20 &&
+             data.vehicleId is string && data.vehicleId.size() <= 128 &&
+             data.status is string && (
+               data.status == "Pending" || 
+               data.status == "Confirmed" || 
+               data.status == "Completed" || 
+               data.status == "Cancelled"
+             );
+    }
+
+    function isValidInquiry(data) {
+      return data.name is string && data.name.size() <= 200 &&
+             data.phone is string && data.phone.size() <= 50 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.message is string && data.message.size() <= 3000 &&
+             data.status is string && (
+               data.status == "Pending" || 
+               data.status == "Read" || 
+               data.status == "Resolved"
+             );
+    }
+
+    function isValidSale(data) {
+      return data.vehicleId is string && data.vehicleId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() <= 200 &&
+             data.sellingPrice is number && data.sellingPrice >= 0 &&
+             data.saleDate is string && data.saleDate.size() <= 30;
+    }
+
+    function isValidInvoice(data) {
+      return data.invoiceNumber is string && data.invoiceNumber.size() <= 100 &&
+             data.saleId is string && data.saleId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() <= 200 &&
+             data.salePrice is number && data.salePrice >= 0 &&
+             data.total is number && data.total >= 0;
+    }
+
+
+    // --- Collections Configurations ---
+
+    // 1. Users profiles
+    match /users/{userId} {
+      // Let any signed-in user read/write their own profile during onboarding or updates
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && (request.auth.uid == userId || isOwner()) && isValidUser(request.resource.data);
+      allow update: if isSignedIn() && (request.auth.uid == userId || isOwner()) && isValidUser(request.resource.data) && (
+        // Restrict role elevation or permission changes unless sender is an OWNER
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'allowFinancialView', 'canAddVehicle', 'canEditVehicle', 'canRemoveVehicle'])) || isOwner()
+      );
+      allow delete: if isOwner();
+    }
+
+    // 2. Vehicles Inventory
+    match /vehicles/{vehicleId} {
+      // Public can read if available for sale. Staff can read any status.
+      allow get: if resource.data.status == "Available For Sale" || isManager();
+      allow list: if resource.data.status == "Available For Sale" || isManager();
+      
+      allow create: if isManager() && isValidVehicle(request.resource.data);
+      allow update: if isManager() && isValidVehicle(request.resource.data);
+      allow delete: if isOwner();
+    }
+
+    // 3. Vehicle Expenses
+    match /expenses/{expenseId} {
+      allow read: if isManager();
+      allow create: if isManager() && isValidExpense(request.resource.data);
+      allow update: if isManager() && isValidExpense(request.resource.data);
+      allow delete: if isOwner();
+    }
+
+    // 4. Test Drive Requests
+    match /testDriveRequests/{requestId} {
+      // Public can create bookings. Only managers can read/manage.
+      allow create: if isValidTestDriveRequest(request.resource.data);
+      allow read, update: if isManager();
+      allow delete: if isOwner();
+    }
+
+    // 5. Customer Inquiries
+    match /customerInquiries/{inquiryId} {
+      // Public can create inquiries. Only managers can read/manage.
+      allow create: if isValidInquiry(request.resource.data);
+      allow read, update: if isManager();
+      allow delete: if isOwner();
+    }
+
+    // 6. Sales Logs
+    match /sales/{saleId} {
+      // Only authorized staff with financial permission can view overall financial ledger transactions
+      allow read: if isFinancialAllowed();
+      allow create: if isManager() && isValidSale(request.resource.data);
+      allow update: if isManager() && isValidSale(request.resource.data);
+      allow delete: if isOwner();
+    }
+
+    // 7. Invoices Records
+    match /invoices/{invoiceId} {
+      allow read: if isManager();
+      allow create: if isManager() && isValidInvoice(request.resource.data);
+      allow update: if isManager() && isValidInvoice(request.resource.data);
+      allow delete: if isOwner();
+    }
+  }
+}

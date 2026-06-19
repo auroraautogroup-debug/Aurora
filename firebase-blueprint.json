@@ -1,0 +1,178 @@
+{
+  "entities": {
+    "users": {
+      "title": "User Profile",
+      "description": "User account containing roles and permissions",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["OWNER", "EMPLOYEE"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "vehicles": {
+      "title": "Vehicle Listing",
+      "description": "Information about vehicles in inventory",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "vin": { "type": "string" },
+        "stockNumber": { "type": "string" },
+        "year": { "type": "integer" },
+        "make": { "type": "string" },
+        "model": { "type": "string" },
+        "trim": { "type": "string" },
+        "mileage": { "type": "integer" },
+        "exteriorColor": { "type": "string" },
+        "interiorColor": { "type": "string" },
+        "engine": { "type": "string" },
+        "transmission": { "type": "string" },
+        "fuelType": { "type": "string" },
+        "drivetrain": { "type": "string" },
+        "purchaseDate": { "type": "string" },
+        "purchasePrice": { "type": "number" },
+        "source": { "type": "string" },
+        "auctionInfo": { "type": "string" },
+        "status": { "type": "string", "enum": ["In Stock", "Repairing", "Ready For Sale", "Available For Sale", "Reserved", "Sold", "Hidden"] },
+        "images": { "type": "array" },
+        "mainImage": { "type": "string" },
+        "internalNotes": { "type": "string" },
+        "publicDescription": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["vin", "stockNumber", "year", "make", "model", "price", "status"]
+    },
+    "expenses": {
+      "title": "Vehicle Expense",
+      "description": "Reconditioning and transport costs associated with a vehicle",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "vehicleId": { "type": "string" },
+        "type": { "type": "string", "enum": ["transportation", "repair", "parts", "inspection", "detailing", "registration", "other"] },
+        "amount": { "type": "number" },
+        "description": { "type": "string" },
+        "date": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["vehicleId", "type", "amount", "date"]
+    },
+    "testDriveRequests": {
+      "title": "Test Drive Request",
+      "description": "Appointment requests for vehicle test rides",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "preferredDate": { "type": "string" },
+        "preferredTime": { "type": "string" },
+        "vehicleId": { "type": "string" },
+        "vehicleName": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["Pending", "Confirmed", "Completed", "Cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "email", "preferredDate", "preferredTime", "vehicleId", "status"]
+    },
+    "customerInquiries": {
+      "title": "Customer Inquiry",
+      "description": "General and vehicle-related client inquiries",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "message": { "type": "string" },
+        "vehicleId": { "type": "string" },
+        "vehicleName": { "type": "string" },
+        "date": { "type": "string" },
+        "status": { "type": "string", "enum": ["Pending", "Read", "Resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "email", "message", "status"]
+    },
+    "sales": {
+      "title": "Vehicle Sale Record",
+      "description": "Financial and purchaser transaction details",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "vehicleId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "customerEmail": { "type": "string", "format": "email" },
+        "customerAddress": { "type": "string" },
+        "saleDate": { "type": "string" },
+        "sellingPrice": { "type": "number" },
+        "paymentMethod": { "type": "string" },
+        "notes": { "type": "string" },
+        "profit": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["vehicleId", "customerName", "saleDate", "sellingPrice"]
+    },
+    "invoices": {
+      "title": "Dealership Invoice",
+      "description": "Printable record of a vehicle sales contract",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "invoiceNumber": { "type": "string" },
+        "saleId": { "type": "string" },
+        "date": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "customerEmail": { "type": "string", "format": "email" },
+        "vehicleYear": { "type": "integer" },
+        "vehicleMake": { "type": "string" },
+        "vehicleModel": { "type": "string" },
+        "vehicleVIN": { "type": "string" },
+        "salePrice": { "type": "number" },
+        "taxes": { "type": "number" },
+        "fees": { "type": "number" },
+        "total": { "type": "number" },
+        "paymentMethod": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["invoiceNumber", "saleId", "customerName", "salePrice", "total"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "users",
+      "description": "Users database with roles"
+    },
+    "/vehicles/{vehicleId}": {
+      "schema": "vehicles",
+      "description": "Vehicle inventory items"
+    },
+    "/expenses/{expenseId}": {
+      "schema": "expenses",
+      "description": "Reconditioning/repair expenses per vehicle"
+    },
+    "/testDriveRequests/{requestId}": {
+      "schema": "testDriveRequests",
+      "description": "Appointments booked by customers"
+    },
+    "/customerInquiries/{inquiryId}": {
+      "schema": "customerInquiries",
+      "description": "General customer messages or questions"
+    },
+    "/sales/{saleId}": {
+      "schema": "sales",
+      "description": "Successful sales ledger records"
+    },
+    "/invoices/{invoiceId}": {
+      "schema": "invoices",
+      "description": "Completed visual invoices for printing"
+    }
+  }
+}
